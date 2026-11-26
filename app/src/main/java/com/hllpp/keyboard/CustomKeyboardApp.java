@@ -142,7 +142,7 @@ public class CustomKeyboardApp extends InputMethodService
     private Keyboard.Key tapped;
 
     // (jperm voice) hope you can turn on word wrap
-    public static final String[] emoji_list = new String[]{"😭", "😂", "💀", "😔", "🫠", "💁‍♂️", "🙇‍♂️", "💩", "💅", "🫂", "🔥", "🍀", "👾", "👽", "🛸", "👀", "✨️", "🐑", "✅️", "❌️", "🐸", "🌸", "🎀", "🤡", "😡", "🙏", "👻", "🥺", "😐", "👍", "😤", "🤓", "😀", "🦆", "🥬", "🐒", "🧠"};
+    public static final String[] emoji_list = new String[]{"😭", "😂", "💀", "😔", "🫠", "💁‍♂️", "🙇‍♂️", "💩", "💅", "🫂", "🔥", "🍀", "👾", "👽", "🛸", "👀", "✨️", "🐑", "✅️", "❌️", "🐸", "🌸", "🎀", "🤡", "😡", "🙏", "👻", "🥺", "😐", "👍", "😤", "🤓", "😃", "🦆", "🥬", "🐒", "🧠"};
     public static final String[][] emoji_variation_list = new String[][]{new String[]{"🙇‍♂️", "🙇‍♀️", "🙇"}, new String[]{"💁‍♂️", "💁‍♀️", "💁"}};
     public static final Map<String, String[]> emoji_variations = new HashMap<>();
     public static Map<Integer,String> emojis;
@@ -401,6 +401,7 @@ public class CustomKeyboardApp extends InputMethodService
             Map.entry(-110, "🖕"),    // 🔥
             Map.entry(-111, "🫶"),    // 🍀
             Map.entry(-112, "\uD83D\uDE4C"),    //👾
+            Map.entry(-113, "🔫"), //👽
 
             Map.entry(-114, "🪼"),    // 🛸
             Map.entry(-115, "🫪"),    // 👀
@@ -1264,7 +1265,8 @@ public class CustomKeyboardApp extends InputMethodService
                         ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
                     }
 
-                    // Clear UI and mark bar inactive
+                    // Clear UI and reset autocorrect skip state
+                    isSkippedAutoreplace = false;
                     showSuggestions("");
                     break;
                 }
@@ -1535,7 +1537,7 @@ public class CustomKeyboardApp extends InputMethodService
             return;
         }
 
-        if (forceEmptySuggestions && kv != null && kv.getKeyboard() == engKeyboard) {
+        if (forceEmptySuggestions && kv != null && kv.getKeyboard() == engKeyboard && primaryCode != Keyboard.KEYCODE_DONE) {
             InputConnection ic = getCurrentInputConnection();
             if (primaryCode == -1) { // caps
                 handleCapsPress();
@@ -1943,7 +1945,9 @@ public class CustomKeyboardApp extends InputMethodService
                         ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
                     }
 
-                    // Clear UI and mark bar inactive
+                    // Reset autocorrect states at newline
+                    isSkippedAutoreplace = false;
+                    forceEmptySuggestions = false;
                     showSuggestions("");
                     break;
                 } else if (defaultAutocor && score >= AUTO_REPLACE_THRESHOLD && !top.isEmpty() && !top.equals(lastWord) && prevChar != ' ' && !isSkippedAutoreplace) {
@@ -2408,7 +2412,7 @@ public class CustomKeyboardApp extends InputMethodService
                 tv.setText(word);
 
                 // bold if score >= threshold and middle and also not equal to current word
-                tv.setTypeface(null, score >= AUTO_REPLACE_THRESHOLD && defaultAutocor && i == 1 && !prefix.equals(word) ? Typeface.BOLD : Typeface.NORMAL);
+                tv.setTypeface(null, score >= AUTO_REPLACE_THRESHOLD && defaultAutocor && i == 1 && !isSkippedAutoreplace && !prefix.equals(word) ? Typeface.BOLD : Typeface.NORMAL);
 
                 tv.setOnClickListener(v -> {
                     replaceCurrentWord(word, 0);
