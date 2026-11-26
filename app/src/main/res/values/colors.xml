@@ -114,6 +114,16 @@
     <color name="tsunami_pressed_border">#D84893</color>
     <color name="tsunami_sugg_bar">#0f0e62</color>
 
+    <color name="sky_popup">#994155D1</color>
+    <color name="sky_popup_text">#9AEDF8</color>
+    <color name="sky_text">#FBBDE4</color>
+    <color name="sky_key">#80DB6CAF</color>
+    <color name="sky_key_border">#DB6CAF</color>
+    <color name="sky_pressed">#996C84DB</color>
+    <color name="sky_pressed_border">#6C84DB</color>
+    <color name="sky_sugg_bar">#374AB4</color>
+    <color name="sky_sugg_bar_text">#9AEDF8</color>
+
     <color name="colorblocks_vowel">#03A9F4</color>
     <color name="colorblocks_symbols">#4CAF50</color>
     <color name="colorblocks_numbers">#F44336</color>
