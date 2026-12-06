@@ -28,3 +28,5 @@ app/release/baselineProfiles/*
 .idea/shelf/
 .idea/*.xml
 .idea/deploymentTargetSelector.xml
+.idea/codeStyles/Project.xml
+.idea/codeStyles/codeStyleConfig.xml
