@@ -25,4 +25,8 @@ The script used to parse the data can be found at `app/src/main/data/extract_jyu
 
 `rime-cantonese` and `rime-cantonese-upstream` are licensed under the CC BY 4.0 License.
 
+## `words.hk`
+
+`app/src/main/assets/canto_word_freq.json` contains cantonese words and vocabulary sorted by frequency and is modified from [`語料庫x詞表使用頻率 word frequency list`](https://words.hk/faiman/analysis/existingwordcount/) by words.hk and is in the public domain.
+
 Except where otherwise noted, the original source code and other original components of HLLPP-Keyboard are distributed under the MIT License.
