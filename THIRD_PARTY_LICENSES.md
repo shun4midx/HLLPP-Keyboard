@@ -23,10 +23,10 @@ A copy of the LGPL-3.0 license is available at: [`licenses/LGPL-3.0.md`](license
 
 The script used to parse the data can be found at `app/src/main/data/extract_jyutping_chars.py`, which is modified from [`fetch_upstream.py`](https://github.com/rime/rime-cantonese/blob/main/scripts/fetch_upstream.py) in the [`rime/rime-cantonese`](https://github.com/rime/rime-cantonese) project by [rime](https://github.com/rime).
 
-`rime-cantonese` and `rime-cantonese-upstream` are licensed under the CC BY 4.0 License.
+`rime-cantonese` and `rime-cantonese-upstream` are licensed under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) License.
 
 ## `words.hk`
 
-`app/src/main/assets/canto_word_freq.json` contains cantonese words and vocabulary sorted by frequency and is modified from [`語料庫x詞表使用頻率 word frequency list`](https://words.hk/faiman/analysis/existingwordcount/) by words.hk and is in the public domain.
+`app/src/main/assets/canto_word_freq.json` contains cantonese words and vocabulary sorted by frequency and is modified from the public domain word frequency list [`語料庫x詞表使用頻率 word frequency list`](https://words.hk/faiman/analysis/existingwordcount/) by [words.hk](https://words.hk/faiman/analysis/).
 
 Except where otherwise noted, the original source code and other original components of HLLPP-Keyboard are distributed under the MIT License.
