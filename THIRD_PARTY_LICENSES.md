@@ -29,7 +29,7 @@ The script used to parse the data can be found at `app/src/main/data/extract_jyu
 
 `app/src/main/assets/cangjie_grouped.json` is parsed from [`cangjie5.base.dict.yaml`](https://github.com/rime/rime-cangjie/blob/master/cangjie5.base.dict.yaml) from the [`rime/rime-cangjie`](https://github.com/rime/rime-cangjie) project by [rime](https://github.com/rime).
 
-`cangjie_grouped.json` modifies `cangjie5.base.dict.yaml` to be in json format for usage in the HLLPP keyboard. The script used to parse the yaml file can be found at `app/src/main/data/extract_cangjie_chars.py`. This derived file is distributed under the GNU Lesser General Public License version 3.0.
+`cangjie_grouped.json` modifies `cangjie5.base.dict.yaml` to be in json format for usage in the HLLPP keyboard. Words with multiple cangjie inputs are grouped together in the json file. The script used to parse the yaml file can be found at `app/src/main/data/extract_cangjie_chars.py`. This derived file is distributed under the GNU Lesser General Public License version 3.0.
 
 The upstream project is distributed under the GNU Lesser General Public License version 3.0 (LGPL-3.0).
 
