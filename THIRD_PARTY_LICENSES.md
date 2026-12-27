@@ -19,17 +19,17 @@ A copy of the LGPL-3.0 license is available at: [`licenses/LGPL-3.0.md`](license
 
 ## `rime-cantonese`
 
-`app/src/main/assets/jyutping_grouped.json` is parsed from [char.csv](https://github.com/CanCLID/rime-cantonese-upstream/blob/main/char.csv) from the [`CanCLID/rime-cantonese-upstream`](https://github.com/CanCLID/rime-cantonese-upstream) project by [CanCLID](https://github.com/CanCLID).
+[`app/src/main/assets/jyutping_grouped.json`](app/src/main/assets/jyutping_grouped.json) is parsed from [char.csv](https://github.com/CanCLID/rime-cantonese-upstream/blob/main/char.csv) from the [`CanCLID/rime-cantonese-upstream`](https://github.com/CanCLID/rime-cantonese-upstream) project by [CanCLID](https://github.com/CanCLID).
 
-The script used to parse the data can be found at `app/src/main/data/extract_jyutping_chars.py`, which is modified from [`fetch_upstream.py`](https://github.com/rime/rime-cantonese/blob/main/scripts/fetch_upstream.py) in the [`rime/rime-cantonese`](https://github.com/rime/rime-cantonese) project by [rime](https://github.com/rime).
+The script used to parse the data can be found at [`app/src/main/data/extract_jyutping_chars.py`](app/src/main/data/extract_jyutping_chars.py), which is modified from [`fetch_upstream.py`](https://github.com/rime/rime-cantonese/blob/main/scripts/fetch_upstream.py) in the [`rime/rime-cantonese`](https://github.com/rime/rime-cantonese) project by [rime](https://github.com/rime).
 
 `rime-cantonese` and `rime-cantonese-upstream` are licensed under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) License.
 
 ## `rime-cangjie`
 
-`app/src/main/assets/cangjie_grouped.json` is parsed from [`cangjie5.base.dict.yaml`](https://github.com/rime/rime-cangjie/blob/master/cangjie5.base.dict.yaml) from the [`rime/rime-cangjie`](https://github.com/rime/rime-cangjie) project by [rime](https://github.com/rime).
+[`app/src/main/assets/cangjie_grouped.json`](app/src/main/assets/cangjie_grouped.json) is parsed from [`cangjie5.base.dict.yaml`](https://github.com/rime/rime-cangjie/blob/master/cangjie5.base.dict.yaml) from the [`rime/rime-cangjie`](https://github.com/rime/rime-cangjie) project by [rime](https://github.com/rime).
 
-`cangjie_grouped.json` modifies `cangjie5.base.dict.yaml` to be in json format for usage in the HLLPP keyboard. Words with multiple cangjie inputs are grouped together in the json file. The script used to parse the yaml file can be found at `app/src/main/data/extract_cangjie_chars.py`. This derived file is distributed under the GNU Lesser General Public License version 3.0.
+`cangjie_grouped.json` modifies `cangjie5.base.dict.yaml` to be in json format for usage in the HLLPP keyboard. Words with multiple cangjie inputs are grouped together in the json file. The script used to parse the yaml file can be found at [`app/src/main/data/extract_cangjie_chars.py`](app/src/main/data/extract_cangjie_chars.py). This derived file is distributed under the GNU Lesser General Public License version 3.0.
 
 The upstream project is distributed under the GNU Lesser General Public License version 3.0 (LGPL-3.0).
 
