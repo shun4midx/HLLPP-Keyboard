@@ -25,6 +25,16 @@ The script used to parse the data can be found at `app/src/main/data/extract_jyu
 
 `rime-cantonese` and `rime-cantonese-upstream` are licensed under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) License.
 
+## `rime-cangjie`
+
+`app/src/main/assets/cangjie_grouped.json` is parsed from [`cangjie5.base.dict.yaml`](https://github.com/rime/rime-cangjie/blob/master/cangjie5.base.dict.yaml) from the [`rime/rime-cangjie`](https://github.com/rime/rime-cangjie) project by [rime](https://github.com/rime).
+
+`cangjie_grouped.json` modifies `cangjie5.base.dict.yaml` to be in json format for usage in the HLLPP keyboard. The script used to parse the yaml file can be found at `app/src/main/data/extract_cangjie_chars.py`. This derived file is distributed under the GNU Lesser General Public License version 3.0.
+
+The upstream project is distributed under the GNU Lesser General Public License version 3.0 (LGPL-3.0).
+
+A copy of the LGPL-3.0 license is available at: [`licenses/LGPL-3.0.md`](licenses/LGPL-3.0.md)
+
 ## `words.hk`
 
 `app/src/main/assets/canto_word_freq.json` contains cantonese words and vocabulary sorted by frequency and is modified from the public domain word frequency list [`語料庫x詞表使用頻率 word frequency list`](https://words.hk/faiman/analysis/existingwordcount/) by [words.hk](https://words.hk/faiman/analysis/).
