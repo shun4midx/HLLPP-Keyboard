@@ -215,6 +215,7 @@ public class CustomKeyboardApp extends InputMethodService
 
     private ZhuyinTyper zhuyinTyper;
     private PinyinTyper pinyinTyper;
+    private JyutpingTyper jyutpingTyper;
 
     private boolean forceEmptySuggestions = false;
     private int selectionAnchor = -1;
@@ -657,6 +658,10 @@ public class CustomKeyboardApp extends InputMethodService
 
         if (pinyinTyper == null) {
             pinyinTyper = new PinyinTyper(getApplicationContext());
+        }
+
+        if (jyutpingTyper == null) {
+            jyutpingTyper = new JyutpingTyper(getApplicationContext());
         }
 
         String absPath = getFilesDir().getAbsolutePath() + "/test_files/20k_texting.txt";
@@ -1307,7 +1312,7 @@ public class CustomKeyboardApp extends InputMethodService
                     } else {
                         commitTextAndShowLabel(mathbbDigitArray[d]);
                     }
-                } else if (kv.getKeyboard() == chiKeyboard && chineseInputType == ChineseInputType.PINYIN) {
+                } else if (kv.getKeyboard() == chiKeyboard && isRomanizedChineseInput()) {
                     commitTextAndShowLabel(Character.toString((char) (primaryCode)));
                     return;
                 } else {
@@ -1340,7 +1345,7 @@ public class CustomKeyboardApp extends InputMethodService
                 }
 
                 // Pinyin long press: literally commit the key, do not buffer it, suggest Chinese, or run English autocorrect.
-                if (kv.getKeyboard() == chiKeyboard && chineseInputType == ChineseInputType.PINYIN && primaryCode > 0 && Character.isLetter((char) primaryCode)) {
+                if (kv.getKeyboard() == chiKeyboard && isRomanizedChineseInput() && primaryCode > 0 && Character.isLetter((char) primaryCode)) {
                     String text = String.valueOf(Character.toLowerCase((char) primaryCode));
                     commitTextAndShowLabel(text);
                     return;
@@ -2253,6 +2258,10 @@ public class CustomKeyboardApp extends InputMethodService
         return isAlphabet(code);
     }
 
+    private boolean isRomanizedChineseInput() {
+        return chineseInputType == ChineseInputType.PINYIN || chineseInputType == ChineseInputType.JYUTPING;
+    }
+
     private void flushPendingKeys() {
         List<Integer> batch;
         synchronized (pendingKeys) {
@@ -2307,10 +2316,9 @@ public class CustomKeyboardApp extends InputMethodService
 
             if (chineseInputType == ChineseInputType.PINYIN || chineseInputType == ChineseInputType.JYUTPING) {
                 c = Character.toLowerCase(c);
-
-                boolean validPinyinInput = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '4') || c == ' ';
-
-                if (!validPinyinInput) {
+                boolean validTone = (chineseInputType == ChineseInputType.JYUTPING ? (c >= '1' && c <= '6') : (c >= '0' && c <= '4'));
+                boolean validInput = (c >= 'a' && c <= 'z') || validTone || c == ' ';
+                if (!validInput) {
                     return;
                 }
             }
@@ -2515,6 +2523,8 @@ public class CustomKeyboardApp extends InputMethodService
         String[][] results;
         if (chineseInputType == ChineseInputType.PINYIN) {
             results = pinyinTyper.suggest(prefix);
+        } else if (chineseInputType == ChineseInputType.JYUTPING) {
+            results = jyutpingTyper.suggest(prefix);
         } else {
             String[] split = splitPrefix(prefix);
             results = zhuyinTyper.suggest(split, useEten);
@@ -2979,7 +2989,7 @@ public class CustomKeyboardApp extends InputMethodService
     }
 
     private void handleCapsPress() {
-        if (mainKeyboardMode == MainKeyboardMode.CHINESE && chineseInputType == ChineseInputType.PINYIN) {
+        if (mainKeyboardMode == MainKeyboardMode.CHINESE && isRomanizedChineseInput()) {
             return;
         }
 
