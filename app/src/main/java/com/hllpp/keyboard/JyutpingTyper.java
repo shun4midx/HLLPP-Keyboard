@@ -1,4 +1,3 @@
-
 package com.hllpp.keyboard;
 
 import android.content.Context;
@@ -13,11 +12,30 @@ import java.util.*;
 
 public class JyutpingTyper {
 
-    private final Map<String, List<String>> dictionary = new HashMap<>();
     private final Map<String, Long> wordFreq = new HashMap<>();
-    private final Set<String> dictionaryPrefixes = new HashSet<>();
+    private final TrieNode root = new TrieNode();
+
+    private final Map<String, Map<String, FuzzyCost>> baseVariantsCache = new LinkedHashMap<String, Map<String, FuzzyCost>>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Map<String, FuzzyCost>> eldest) {
+            return size() > 256;
+        }
+    };
+
+    private final Map<String, Map<String, FuzzyCost>> possibleKeysCache = new LinkedHashMap<String, Map<String, FuzzyCost>>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Map<String, FuzzyCost>> eldest) {
+            return size() > 64;
+        }
+    };
 
     private long maxWordFreq = 1;
+
+    private static class TrieNode {
+        final Map<String, TrieNode> children = new HashMap<>();
+        String key;
+        List<String> words;
+    }
 
     private static class Syllable {
         final String text;
@@ -29,13 +47,53 @@ public class JyutpingTyper {
         }
     }
 
-    private static class Candidate {
-        final int consumed;
-        final int cost;
+    private static class FuzzyCost {
+        final int phonetic;
+        final int keyboard;
 
-        Candidate(int consumed, int cost) {
+        FuzzyCost(int phonetic, int keyboard) {
+            this.phonetic = phonetic;
+            this.keyboard = keyboard;
+        }
+
+        double penalty() {
+            return PHONETIC_PENALTY * phonetic + KEYBOARD_PENALTY * keyboard;
+        }
+
+        FuzzyCost add(FuzzyCost other) {
+            return new FuzzyCost(phonetic + other.phonetic, keyboard + other.keyboard);
+        }
+    }
+
+    private static class SoundBucket {
+        final String key;
+        final int consumed;
+        final int syllableCount;
+        final FuzzyCost cost;
+        final List<String> words;
+
+        int rank;
+
+        SoundBucket(String key, int consumed, int syllableCount, FuzzyCost cost, List<String> words) {
+            this.key = key;
             this.consumed = consumed;
+            this.syllableCount = syllableCount;
             this.cost = cost;
+            this.words = words;
+        }
+    }
+
+    private static class Candidate {
+        final String word;
+        final SoundBucket bucket;
+        final int localIdx;
+        final int mergeRank;
+
+        Candidate(String word, SoundBucket bucket, int localIdx) {
+            this.word = word;
+            this.bucket = bucket;
+            this.localIdx = localIdx;
+            this.mergeRank = bucket.rank + localIdx;
         }
     }
 
@@ -52,11 +110,14 @@ public class JyutpingTyper {
             {"ch", "c"},
             {"zh", "z"},
             {"j", "z"},
-            {"sh", "s"}
+            {"sh", "s"},
+            {"gw", "gu"},
+            {"kw", "kw"}
     };
 
     private static final String[][] FUZZY_CODAS = {
             {"ng", "n"},
+            {"n", "ng"},
             {"k", "t"}
     };
 
@@ -80,7 +141,8 @@ public class JyutpingTyper {
     private static final String[][] FUZZY_NUCLEI = {
             {"oe", "eo"},
             {"oe", "eu"},
-            {"aa", "a"}
+            {"aa", "a"},
+            {"yu", "ue"}
     };
 
     private static final String[][] FUZZY_SYLLABLES = {
@@ -93,13 +155,125 @@ public class JyutpingTyper {
             "g", "k", "h", "w", "z", "c", "s", "j", "y"
     };
 
-    private static final String[] CODAS = {
-            "ng", "m", "n", "p", "t", "k"
+    private static final String[] CODAS = { // technically i and u are not codas but they work as such so ignore the weird naming
+            "ng", "m", "n", "p", "t", "k", "i", "u"
     };
 
+    private static final int KEYBOARD_THRESHOLD = 3;
+
+    private static final double PHONETIC_PENALTY = 0.10;
+    private static final double KEYBOARD_PENALTY = 0.25;
+
+    private static final String[] QWERTY_LAYOUT = {
+            "qwertyuiop",
+            "asdfghjkl",
+            "zxcvbnm"
+    };
+
+    private final Map<Character, int[]> keyPositions = new HashMap<>();
+    private final Set<String> validSyllables = new HashSet<>();
+    private int[][] keyboardDp = new int[3][8];
+
+    private void buildKeyPositions() {
+        for (int r = 0; r < QWERTY_LAYOUT.length; ++r) {
+            for (int c = 0; c < QWERTY_LAYOUT[r].length(); ++c) {
+                keyPositions.put(QWERTY_LAYOUT[r].charAt(c), new int[]{r, c});
+            }
+        }
+    }
+
+    private int keyDistance(char a, char b) {
+        int[] pa = keyPositions.get(a);
+        int[] pb = keyPositions.get(b);
+
+        if (pa == null || pb == null) {
+            return 999;
+        }
+        return Math.abs(pa[0] - pb[0]) + Math.abs(pa[1] - pb[1]);
+    }
+
+    private int fuzzyKeyboardDistance(String a, String b, int threshold) {
+        int n = a.length();
+        int m = b.length();
+
+        if (2 * Math.abs(n - m) > threshold) {
+            return threshold + 1;
+        }
+
+        if (m + 1 > keyboardDp[0].length) {
+            keyboardDp = new int[3][m + 1];
+        }
+
+        int[] prevPrev = keyboardDp[0];
+        int[] prev = keyboardDp[1];
+        int[] curr = keyboardDp[2];
+
+        for (int j = 0; j <= m; ++j) {
+            prev[j] = 2 * j;
+        }
+
+        for (int i = 1; i <= n; ++i) {
+            curr[0] = 2 * i;
+
+            for (int j = 1; j <= m; ++j) {
+                char ca = a.charAt(i - 1);
+                char cb = b.charAt(j - 1);
+
+                int substitutionCost;
+                if (ca == cb) {
+                    substitutionCost = 0;
+                } else if (keyDistance(ca, cb) <= 1) {
+                    substitutionCost = 1;
+                } else {
+                    substitutionCost = 2;
+                }
+
+                curr[j] = Math.min(prev[j] + 2, curr[j - 1] + 2);
+                curr[j] = Math.min(curr[j], prev[j - 1] + substitutionCost);
+
+                // Adjacent transposition
+                if (i >= 2 && j >= 2 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
+                    curr[j] = Math.min(curr[j], prevPrev[j - 2] + 1);
+                }
+            }
+
+            int[] temp = prevPrev;
+            prevPrev = prev;
+            prev = curr;
+            curr = temp;
+        }
+
+        return Math.min(prev[m], threshold + 1);
+    }
+
     public JyutpingTyper(Context context) {
-        loadDictionary(context);
+        buildKeyPositions();
         loadWordFreq(context);
+        loadDictionary(context);
+    }
+
+    private Comparator<SoundBucket> soundBucketComparator() {
+        return (a, b) -> {
+            int cmp = Double.compare(
+                    a.cost.penalty(),
+                    b.cost.penalty()
+            );
+
+            if (cmp != 0) {
+                return cmp;
+            }
+
+            cmp = Long.compare(
+                    wordFreq.getOrDefault(b.words.get(0), 0L),
+                    wordFreq.getOrDefault(a.words.get(0), 0L)
+            );
+
+            if (cmp != 0) {
+                return cmp;
+            }
+
+            return a.key.compareTo(b.key);
+        };
     }
 
     private JSONObject loadJSON(Context context, String filename)
@@ -124,26 +298,50 @@ public class JyutpingTyper {
 
     private void loadDictionary(Context context) {
         try {
-            JSONObject root = loadJSON(context, "jyutping_grouped.json");
+            JSONObject json = loadJSON(context, "jyutping_grouped.json");
 
-            Iterator<String> keys = root.keys();
+            Iterator<String> keys = json.keys();
 
             while (keys.hasNext()) {
                 String key = keys.next();
-                JSONArray array = root.getJSONArray(key);
+                JSONArray array = json.getJSONArray(key);
                 List<String> candidates = new ArrayList<>();
 
                 for (int i = 0; i < array.length(); ++i) {
                     candidates.add(array.getString(i));
                 }
 
-                dictionary.put(key, candidates);
-            }
+                candidates.sort((a, b) -> {
+                    int cmp = Long.compare(
+                            wordFreq.getOrDefault(b, 0L),
+                            wordFreq.getOrDefault(a, 0L)
+                    );
 
-            for (String key : dictionary.keySet()) {
-                for (int i = 1; i <= key.length(); ++i) {
-                    dictionaryPrefixes.add(key.substring(0, i));
+                    if (cmp != 0) {
+                        return cmp;
+                    }
+
+                    return a.compareTo(b);
+                });
+
+                TrieNode node = root;
+
+                for (String syllable : key.split(" ")) {
+                    if (syllable.isEmpty()) {
+                        continue;
+                    }
+
+                    node = node.children.computeIfAbsent(syllable, k -> new TrieNode());
+
+                    char last = syllable.charAt(syllable.length() - 1);
+                    String base = isTone(last) ? syllable.substring(0, syllable.length() - 1) : syllable;
+                    if (!base.isEmpty()) {
+                        validSyllables.add(base);
+                    }
                 }
+
+                node.key = key;
+                node.words = candidates;
             }
         } catch (Exception e) {
             Log.e("JyutpingTyper", "Dictionary load failed", e);
@@ -166,10 +364,10 @@ public class JyutpingTyper {
         }
     }
 
-    private double candidateScore(String word, int cost) {
+    private double candidateScore(String word, FuzzyCost cost) {
         long freq = wordFreq.getOrDefault(word, 0L);
         double freqScore = Math.log1p(freq) / Math.log1p(maxWordFreq);
-        return freqScore - 0.10 * cost;
+        return freqScore - cost.penalty();
     }
 
     private boolean isTone(char c) {
@@ -275,30 +473,19 @@ public class JyutpingTyper {
         return variants;
     }
 
-    private Map<String, Integer> getPossibleKeys(String syllable) {
-        Map<String, Integer> keys = new HashMap<>();
-
-        if (syllable.isEmpty()) {
-            return keys;
-        }
-
-        char last = syllable.charAt(syllable.length() - 1);
-        boolean explicitTone = isTone(last);
-
-        String base = explicitTone ? syllable.substring(0, syllable.length() - 1) : syllable;
-
-        if (base.isEmpty()) {
-            return keys;
-        }
-
+    private Map<String, Integer> getPhoneticVariants(String base) {
         Map<String, Integer> variants = new HashMap<>();
 
-        // Standalone ng/m
+        if (base.isEmpty()) {
+            return variants;
+        }
+
         if (base.equals("ng") || base.equals("m")) {
             variants.putAll(getVariants(base, FUZZY_SYLLABLES));
         } else {
             String initial = getInitial(base);
             String fin = base.substring(initial.length());
+
             Map<String, Integer> initials = getInitialVariants(initial);
             Map<String, Integer> finals = getFinalVariants(fin);
 
@@ -311,16 +498,67 @@ public class JyutpingTyper {
             }
         }
 
-        // Expand tones after generating fuzzy variants
-        for (Map.Entry<String, Integer> entry : variants.entrySet()) {
+        return variants;
+    }
+
+    private FuzzyCost betterCost(FuzzyCost a, FuzzyCost b) {
+        int cmp = Double.compare(a.penalty(), b.penalty());
+        if (cmp != 0) {
+            return cmp < 0 ? a : b;
+        }
+        return a.keyboard <= b.keyboard ? a : b;
+    }
+
+    private Map<String, FuzzyCost> getBaseVariants(String base) {
+        Map<String, FuzzyCost> variants = new HashMap<>();
+
+        // First generate pronunciation variants
+        Map<String, Integer> phoneticVariants = getPhoneticVariants(base);
+        for (Map.Entry<String, Integer> entry : phoneticVariants.entrySet()) {
+            String phonetic = entry.getKey();
+            int phoneticCost = entry.getValue();
+
+            // Compare against valid dictionary syllables
+            for (String target : validSyllables) {
+                int keyboardCost = fuzzyKeyboardDistance(phonetic, target, KEYBOARD_THRESHOLD);
+                if (keyboardCost > KEYBOARD_THRESHOLD) {
+                    continue;
+                }
+                FuzzyCost cost = new FuzzyCost(phoneticCost, keyboardCost);
+                variants.merge(target, cost, this::betterCost);
+            }
+        }
+
+        return variants;
+    }
+
+    private Map<String, FuzzyCost> getPossibleKeys(String syllable) {
+        Map<String, FuzzyCost> keys = new HashMap<>();
+
+        if (syllable.isEmpty()) {
+            return keys;
+        }
+
+        char last = syllable.charAt(syllable.length() - 1);
+        boolean explicitTone = isTone(last);
+        String base = explicitTone ? syllable.substring(0, syllable.length() - 1) : syllable;
+
+        if (base.isEmpty()) {
+            return keys;
+        }
+
+        Map<String, FuzzyCost> variants = baseVariantsCache.computeIfAbsent(base, this::getBaseVariants);
+
+        // Restore explicit tones or expand omitted tones
+        for (Map.Entry<String, FuzzyCost> entry : variants.entrySet()) {
             String variant = entry.getKey();
-            int cost = entry.getValue();
+            FuzzyCost cost = entry.getValue();
 
             if (explicitTone) {
-                keys.merge(variant + last, cost, Math::min);
+                keys.merge(variant + last, cost, this::betterCost);
             } else {
                 for (char tone = '1'; tone <= '6'; ++tone) {
-                    keys.merge(variant + tone, cost, Math::min);
+                    keys.merge(variant + tone, cost, this::betterCost);
                 }
             }
         }
@@ -328,37 +566,71 @@ public class JyutpingTyper {
         return keys;
     }
 
-    private void collectCandidates(List<Syllable> syllables, List<Map<String, Integer>> possibleKeys, int idx, String prefix, int totalCost, Map<String, Candidate> candidates) {
-        if (idx >= syllables.size()) {
+    private void collectCandidates(List<Syllable> syllables, List<Map<String, FuzzyCost>> possibleKeys, int idx, TrieNode node, FuzzyCost totalCost, List<SoundBucket> buckets) {
+        if (idx >= syllables.size() || node.children.isEmpty()) {
             return;
         }
 
         Syllable syllable = syllables.get(idx);
 
-        for (Map.Entry<String, Integer> entry : possibleKeys.get(idx).entrySet()) {
-            String key = entry.getKey();
-            int cost = totalCost + entry.getValue();
+        int keyboardBudget = KEYBOARD_THRESHOLD * (idx + 1);
+        Map<String, FuzzyCost> keys = possibleKeys.get(idx);
 
-            String combined = prefix.isEmpty() ? key : prefix + " " + key;
+        // Only iterate over the smaller of the two sets
+        Set<String> smaller = node.children.size() < keys.size() ? node.children.keySet() : keys.keySet();
 
-            if (!dictionaryPrefixes.contains(combined)) {
+        for (String key : smaller) {
+            TrieNode child = node.children.get(key);
+            FuzzyCost keyCost = keys.get(key);
+
+            if (child == null || keyCost == null) {
                 continue;
             }
 
-            List<String> words = dictionary.get(combined);
-
-            if (words != null) {
-                for (String word : words) {
-                    Candidate old = candidates.get(word);
-
-                    if (old == null || syllable.end > old.consumed || (syllable.end == old.consumed && cost < old.cost)) {
-                        candidates.put(word, new Candidate(syllable.end, cost));
-                    }
-                }
+            FuzzyCost cost = totalCost.add(keyCost);
+            if (cost.keyboard > keyboardBudget) {
+                continue;
             }
 
-            collectCandidates(syllables, possibleKeys, idx + 1, combined, cost, candidates);
+            if (child.words != null && !child.words.isEmpty()) {
+                buckets.add(new SoundBucket(child.key, syllable.end, idx + 1, cost, child.words));
+            }
+
+            collectCandidates(syllables, possibleKeys, idx + 1, child, cost, buckets);
         }
+    }
+
+    private List<Candidate> interleaveCandidates(List<SoundBucket> buckets) {
+        buckets.sort(soundBucketComparator());
+
+        List<Candidate> flattened = new ArrayList<>();
+
+        for (int i = 0; i < buckets.size(); ++i) {
+            SoundBucket bucket = buckets.get(i);
+            bucket.rank = i;
+
+            for (int j = 0; j < bucket.words.size(); ++j) {
+                flattened.add(new Candidate(bucket.words.get(j), bucket, j));
+            }
+        }
+
+        flattened.sort(Comparator.comparingInt((Candidate a) -> a.mergeRank).thenComparingInt(a -> a.bucket.rank).thenComparingInt(a -> a.localIdx));
+
+        // Re-rank by frequency and fuzzy penalty
+        flattened.sort((a, b) -> {
+            int cmp = Double.compare(
+                    candidateScore(b.word, b.bucket.cost),
+                    candidateScore(a.word, a.bucket.cost)
+            );
+
+            if (cmp != 0) {
+                return cmp;
+            }
+
+            return Integer.compare(a.mergeRank, b.mergeRank);
+        });
+
+        return flattened;
     }
 
     public String[][] suggest(String rawInput) {
@@ -370,63 +642,66 @@ public class JyutpingTyper {
 
         List<Syllable> syllables = splitSyllables(input);
 
-        // Generate variants once per syllable
-        List<Map<String, Integer>> possibleKeys = new ArrayList<>();
+        List<Map<String, FuzzyCost>> possibleKeys = new ArrayList<>();
 
         for (Syllable syllable : syllables) {
-            possibleKeys.add(getPossibleKeys(syllable.text));
+            possibleKeys.add(possibleKeysCache.computeIfAbsent(syllable.text, this::getPossibleKeys));
         }
 
-        Map<String, Candidate> candidates = new HashMap<>();
-        collectCandidates(syllables, possibleKeys, 0, "", 0, candidates);
-        List<String> ranked = new ArrayList<>(candidates.keySet());
+        List<SoundBucket> buckets = new ArrayList<>();
+        collectCandidates(syllables, possibleKeys, 0, root, new FuzzyCost(0, 0), buckets);
 
-        ranked.sort((a, b) -> {
-            Candidate ca = candidates.get(a);
-            Candidate cb = candidates.get(b);
+        // Group pronunciation buckets by syllable count
+        Map<Integer, List<SoundBucket>> groups = new TreeMap<>(
+                Collections.reverseOrder()
+        );
 
-            // 1. Prefer longer matches
-            int cmp = Integer.compare(cb.consumed, ca.consumed);
-            if (cmp != 0) {
-                return cmp;
-            }
-
-            // 2. Balance freq and fuzzy cost
-            cmp = Double.compare(
-                    candidateScore(b, cb.cost),
-                    candidateScore(a, ca.cost)
-            );
-            if (cmp != 0) {
-                return cmp;
-            }
-
-            // 3. Prefer lower fuzzy cost if scores are equal
-            cmp = Integer.compare(ca.cost, cb.cost);
-            if (cmp != 0) {
-                return cmp;
-            }
-
-            // 4. Prefer higher freq
-            cmp = Long.compare(
-                    wordFreq.getOrDefault(b, 0L),
-                    wordFreq.getOrDefault(a, 0L)
-            );
-
-            if (cmp != 0) return cmp;
-
-            // 5. Tie-break
-            return a.compareTo(b);
-        });
-
-        int count = Math.min(ranked.size(), 150);
-        String[][] results = new String[count][2];
-
-        for (int i = 0; i < count; ++i) {
-            String word = ranked.get(i);
-            results[i][0] = word;
-            results[i][1] = String.valueOf(candidates.get(word).consumed);
+        for (SoundBucket bucket : buckets) {
+            groups.computeIfAbsent(bucket.syllableCount, k -> new ArrayList<>()).add(bucket);
         }
 
-        return results;
+        List<List<Candidate>> rankedGroups = new ArrayList<>();
+
+        for (List<SoundBucket> group : groups.values()) {
+            rankedGroups.add(interleaveCandidates(group));
+        }
+
+        List<String[]> results = new ArrayList<>();
+        Set<String> alreadyAdded = new HashSet<>();
+
+        final int maxResults = 150;
+        final int maxKeyboardFuzzyCompounds = 10;
+
+        for (List<Candidate> group : rankedGroups) {
+            if (group.isEmpty()) {
+                continue;
+            }
+
+            boolean singleSyllable = group.get(0).bucket.syllableCount == 1;
+            int keyboardFuzzyAdded = 0;
+
+            for (Candidate candidate : group) {
+                boolean keyboardFuzzy = candidate.bucket.cost.keyboard > 0;
+                if (!singleSyllable && keyboardFuzzy && keyboardFuzzyAdded >= maxKeyboardFuzzyCompounds) {
+                    continue;
+                }
+
+                if (!alreadyAdded.add(candidate.word)) {
+                    continue;
+                }
+
+                results.add(new String[]{candidate.word, String.valueOf(candidate.bucket.consumed)});
+
+                if (!singleSyllable && keyboardFuzzy) {
+                    ++keyboardFuzzyAdded;
+                }
+
+                if (results.size() >= maxResults) {
+                    return results.toArray(new String[0][]);
+                }
+            }
+        }
+
+        return results.toArray(new String[0][]);
     }
 }
