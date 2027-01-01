@@ -162,12 +162,12 @@ public class JyutpingTyper {
     private static final int KEYBOARD_THRESHOLD = 3;
 
     private static final double PHONETIC_PENALTY = 0.10;
-    private static final double KEYBOARD_PENALTY = 0.25;
+    private static final double KEYBOARD_PENALTY = 0.35;
 
     private static final String[] QWERTY_LAYOUT = {
             "qwertyuiop",
             "asdfghjkl",
-            "zxcvbnm"
+            " zxcvbnm"
     };
 
     private final Map<Character, int[]> keyPositions = new HashMap<>();
@@ -655,13 +655,14 @@ public class JyutpingTyper {
         List<SoundBucket> buckets = new ArrayList<>();
         collectCandidates(syllables, possibleKeys, 0, root, new FuzzyCost(0, 0), buckets);
 
-        // Group pronunciation buckets by syllable count
+        // Separate compounds from single-syllable candidates
         Map<Integer, List<SoundBucket>> groups = new TreeMap<>(
                 Collections.reverseOrder()
         );
 
         for (SoundBucket bucket : buckets) {
-            groups.computeIfAbsent(bucket.syllableCount, k -> new ArrayList<>()).add(bucket);
+            int groupKey = bucket.syllableCount >= 2 ? 2 : 1;
+            groups.computeIfAbsent(groupKey, k -> new ArrayList<>()).add(bucket);
         }
 
         List<List<Candidate>> rankedGroups = new ArrayList<>();
@@ -674,7 +675,7 @@ public class JyutpingTyper {
         Set<String> alreadyAdded = new HashSet<>();
 
         final int maxResults = 150;
-        final int maxKeyboardFuzzyCompounds = 10;
+        final int maxKeyboardFuzzyCompounds = 30;
 
         for (List<Candidate> group : rankedGroups) {
             if (group.isEmpty()) {
