@@ -13,11 +13,19 @@ import java.util.*;
 
 public class JyutpingTyper {
 
-    private final Map<String, List<String>> dictionary =
-            new HashMap<>();
+    private final Map<String, List<String>> dictionary = new HashMap<>();
+    private final Map<String, Long> wordFreq = new HashMap<>();
+    private final Set<String> dictionaryPrefixes = new HashSet<>();
 
-    private final Map<String, Long> wordFreq =
-            new HashMap<>();
+    private static class Syllable {
+        final String text;
+        final int end;
+
+        Syllable(String text, int end) {
+            this.text = text;
+            this.end = end;
+        }
+    }
 
     public JyutpingTyper(Context context) {
         loadDictionary(context);
@@ -61,6 +69,12 @@ public class JyutpingTyper {
 
                 dictionary.put(key, candidates);
             }
+
+            for (String key : dictionary.keySet()) {
+                for (int i = 1; i <= key.length(); ++i) {
+                    dictionaryPrefixes.add(key.substring(0, i));
+                }
+            }
         } catch (Exception e) {
             Log.e("JyutpingTyper", "Dictionary load failed", e);
         }
@@ -84,6 +98,65 @@ public class JyutpingTyper {
         return c >= '1' && c <= '6';
     }
 
+    private List<Syllable> splitSyllables(String input) {
+        List<Syllable> result = new ArrayList<>();
+        int i = 0;
+
+        while (i < input.length()) {
+            while (i < input.length() && input.charAt(i) == ' ') {
+                ++i;
+            }
+
+            if (i == input.length()) {
+                break;
+            }
+
+            int start = i;
+            while (i < input.length() && input.charAt(i) != ' ' && !isTone(input.charAt(i))) {
+                ++i;
+            }
+
+            if (i < input.length() && isTone(input.charAt(i))) {
+                ++i;
+            }
+
+            String text = input.substring(start, i);
+
+            while (i < input.length() && input.charAt(i) == ' ') {
+                ++i;
+            }
+
+            result.add(new Syllable(text, i));
+        }
+
+        return result;
+    }
+
+    private void collectCandidates(List<Syllable> syllables, int idx, String prefix, Map<String, Integer> candidates) {
+
+        if (idx >= syllables.size()) {
+            return;
+        }
+
+        Syllable syllable = syllables.get(idx);
+
+        for (String key : getPossibleKeys(syllable.text)) {
+            String combined = prefix.isEmpty() ? key : prefix + " " + key;
+            if (!dictionaryPrefixes.contains(combined)) {
+                continue;
+            }
+
+            List<String> words = dictionary.get(combined);
+            if (words != null) {
+                for (String word : words) {
+                    candidates.merge(word, syllable.end, Math::max);
+                }
+            }
+
+            collectCandidates(syllables, idx + 1, combined, candidates);
+        }
+    }
+
     private List<String> getPossibleKeys(String syllable) {
         List<String> keys = new ArrayList<>();
 
@@ -92,15 +165,10 @@ public class JyutpingTyper {
         char last = syllable.charAt(syllable.length() - 1);
 
         if (isTone(last)) {
-            if (dictionary.containsKey(syllable)) {
-                keys.add(syllable);
-            }
+            keys.add(syllable);
         } else {
             for (char tone = '1'; tone <= '6'; ++tone) {
-                String key = syllable + tone;
-                if (dictionary.containsKey(key)) {
-                    keys.add(key);
-                }
+                keys.add(syllable + tone);
             }
         }
 
@@ -108,58 +176,45 @@ public class JyutpingTyper {
     }
 
     public String[][] suggest(String rawInput) {
-        if (rawInput.isEmpty()) {
-            return new String[0][];
+        if (rawInput == null || rawInput.isEmpty()) {
+            return new String[0][2];
         }
 
         String input = rawInput.toLowerCase(Locale.ROOT);
 
-        int end = 0;
+        List<Syllable> syllables = splitSyllables(input);
 
-        // Extract the first syllable
-        while (end < input.length()) {
-            char c = input.charAt(end);
+        Map<String, Integer> candidates = new HashMap<>();
 
-            if (c == ' ') {
-                break;
+        collectCandidates(syllables, 0, "", candidates);
+
+        List<String> ranked = new ArrayList<>(candidates.keySet());
+
+        ranked.sort((a, b) -> {
+            // Prioritize candidates consuming more input
+            int cmp = Integer.compare(candidates.get(b), candidates.get(a));
+            if (cmp != 0) {
+                return cmp;
             }
 
-            ++end;
-
-            if (isTone(c)) {
-                break;
+            // Within the same consumption length, prioritize more frequent words
+            cmp = Long.compare(wordFreq.getOrDefault(b, 0L), wordFreq.getOrDefault(a, 0L));
+            if (cmp != 0) {
+                return cmp;
             }
+
+            return a.compareTo(b); // tie-break
+        });
+
+        int count = Math.min(ranked.size(), 150);
+        String[][] results = new String[count][2];
+
+        for (int i = 0; i < count; ++i) {
+            String word = ranked.get(i);
+            results[i][0] = word;
+            results[i][1] = String.valueOf(candidates.get(word));
         }
 
-        String syllable = input.substring(0, end);
-        Set<String> unique = new LinkedHashSet<>();
-        for (String key : getPossibleKeys(syllable)) {
-            unique.addAll(dictionary.get(key));
-        }
-
-        List<String> candidates = new ArrayList<>(unique);
-
-        // Rank by canto freq
-        candidates.sort((a, b) -> Long.compare(
-                wordFreq.getOrDefault(b, 0L),
-                wordFreq.getOrDefault(a, 0L)
-        ));
-
-        int consumed = end;
-
-        while (consumed < input.length() && input.charAt(consumed) == ' ') {
-            ++consumed;
-        }
-
-        List<String[]> results = new ArrayList<>();
-
-        for (String word : candidates) {
-            results.add(new String[]{word, String.valueOf(consumed)});
-            if (results.size() >= 150) {
-                break;
-            }
-        }
-
-        return results.toArray(new String[0][]);
+        return results;
     }
 }
