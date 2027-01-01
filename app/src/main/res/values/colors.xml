@@ -124,6 +124,10 @@
     <color name="sky_sugg_bar">#374AB4</color>
     <color name="sky_sugg_bar_text">#9AEDF8</color>
 
+    <color name="cyberpunkboy_pressed">#A0A6156D</color>
+    <color name="cyberpunkboy_sugg_bar">#250967</color>
+    <color name="cyberpunkboy_sugg_bar_text">#FF00C8</color>
+
     <color name="colorblocks_vowel">#03A9F4</color>
     <color name="colorblocks_symbols">#4CAF50</color>
     <color name="colorblocks_numbers">#F44336</color>
