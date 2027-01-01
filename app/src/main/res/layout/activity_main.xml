@@ -115,6 +115,19 @@
                 android:layout_marginBottom="5dp"
                 android:text="@string/layout_switcher" />
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="12sp"
+                android:text="@string/english" />
+
+            <Spinner
+                android:id="@+id/eng_layout_options"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="5dp"
+                android:spinnerMode="dropdown" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -125,16 +138,16 @@
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="3sp"
+                    android:layout_marginEnd="3dp"
                     android:textSize="12sp"
-                    android:text="@string/english" />
+                    android:text="@string/chinese1" />
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:layout_height="wrap_content"
                     android:textSize="12sp"
-                    android:text="@string/chinese" />
+                    android:text="@string/chinese2" />
 
             </LinearLayout>
 
@@ -145,15 +158,15 @@
                 android:weightSum="2">
 
                 <Spinner
-                    android:id="@+id/eng_layout_options"
+                    android:id="@+id/chi_layout_options"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="3sp"
+                    android:layout_marginEnd="3dp"
                     android:spinnerMode="dropdown" />
 
                 <Spinner
-                    android:id="@+id/chi_layout_options"
+                    android:id="@+id/chi_layout_options_2"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:layout_height="wrap_content"

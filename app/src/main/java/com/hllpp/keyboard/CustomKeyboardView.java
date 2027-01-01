@@ -56,7 +56,7 @@ public class CustomKeyboardView extends KeyboardView {
     public static final Set<Integer> symbols = new HashSet<>(List.of(44, 46, 65292));
 
     // modifier coloring
-    public static final Set<Integer> modifiers = new HashSet<>(List.of(-1, -5, -2, -11, -12, -4, -42, -52, -10, -62, -64, -14, -13));
+    public static final Set<Integer> modifiers = new HashSet<>(List.of(-1, -5, -2, -11, -12, -4, -42, -52, -10, -62, -64, -14, -13, -72));
 
     private Drawable defaultBackground;
     private Drawable vowelBackground;

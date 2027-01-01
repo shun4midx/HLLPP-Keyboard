@@ -127,6 +127,9 @@ class MainActivity : AppCompatActivity(), AdapterView.OnItemSelectedListener {
         val chiKeyboardLayout: Spinner = findViewById(R.id.chi_layout_options)
         val chiSavedLayout = prefs.getString("chi_keyboard_layout", "zhuyin")?.lowercase()
 
+        val chiKeyboardLayout2: Spinner = findViewById(R.id.chi_layout_options_2)
+        val chiSavedLayout2 = prefs.getString("chi_keyboard_layout_2", "jyutping")?.lowercase()
+
         val symbolHintLayout: Spinner = findViewById(R.id.symbol_hint_layout_options)
         val symbolHintSavedLayout = prefs.getString("symbol_hint_layout", "default")?.lowercase()
 
@@ -195,6 +198,15 @@ class MainActivity : AppCompatActivity(), AdapterView.OnItemSelectedListener {
         with(chiKeyboardLayout) {
             adapter = aa_chiLayout
             setSelection(0, false)
+            onItemSelectedListener = this@MainActivity
+            setPopupBackgroundResource(R.color.shun_blue)
+        }
+
+        // the second chi layout dropdown
+        with(chiKeyboardLayout2) {
+            adapter = aa_chiLayout
+            val savedIndex = chiKeyboardLayouts.indexOfFirst { it.equals(chiSavedLayout2, ignoreCase = true) }
+            setSelection(if (savedIndex > 0) savedIndex else chiKeyboardLayouts.indexOf("Jyutping"), false)
             onItemSelectedListener = this@MainActivity
             setPopupBackgroundResource(R.color.shun_blue)
         }
@@ -365,6 +377,14 @@ class MainActivity : AppCompatActivity(), AdapterView.OnItemSelectedListener {
                     if (!selectedChiLayout.equals("Unselected")) {
                         prefs.edit { putString("chi_keyboard_layout", selectedChiLayout) }
                         showToast(message = "Selected layout: $selectedChiLayout")
+                    }
+                }
+
+                R.id.chi_layout_options_2 -> {
+                    val selectedChiLayout = chiKeyboardLayouts[position]
+                    if (!selectedChiLayout.equals("Unselected") && !selectedChiLayout.equals(prefs.getString("chi_keyboard_layout_2", "jyutping"), ignoreCase = true)) {
+                        prefs.edit { putString("chi_keyboard_layout_2", selectedChiLayout) }
+                        showToast(message = "Selected Chinese 2: $selectedChiLayout")
                     }
                 }
 

@@ -7,7 +7,7 @@
 
     <Row>
         <Key android:codes="-60" android:keyLabel="↶" android:keyEdgeFlags="left"/>
-        <Key android:codes="-11" android:keyLabel="☻"/>
+        <Key android:codes="-72" android:keyLabel="Use Chinese 2"/>
         <Key android:codes="-61" android:keyLabel="↷"/>
         <Key android:codes="-68" android:keyLabel="✄" android:keyEdgeFlags="right"/>
     </Row>

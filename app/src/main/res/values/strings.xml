@@ -34,5 +34,7 @@
     <string name="remove_chi_dict">Remove full Chinese Dictionary</string>
     <string name="english">English</string>
     <string name="chinese">Chinese</string>
+    <string name="chinese1">Chinese 1</string>
+    <string name="chinese2">Chinese 2</string>
     <string name="export_to_file">Export to file</string>
 </resources>

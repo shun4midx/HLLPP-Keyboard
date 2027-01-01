@@ -100,6 +100,8 @@ public class CustomKeyboardApp extends InputMethodService
     }
 
     private ChineseInputType chineseInputType = ChineseInputType.ZHUYIN;
+    private int chineseInputSlot = 1; // Use chi 1 or 2
+    private Keyboard zhuyinEtenKeyboard;
     private Keyboard chiKeyboard;
 
     private PopupWindow keyPreviewPopup;
@@ -115,7 +117,7 @@ public class CustomKeyboardApp extends InputMethodService
     private static final int DOUBLE_TAP_TIMEOUT = 300; // Smth like Gboard capping
 
     // Don't show pop-up for SPACE, CAPS (-1), DELETE (-5), Symbols (-10 from symbols page and -2 from main page), or ENTER (-4)
-    private static final Set<Integer> NO_POPUP = new HashSet<>(Arrays.asList(32, -1, -5, -10, -2, -4, -42, -52, -14, -13));
+    private static final Set<Integer> NO_POPUP = new HashSet<>(Arrays.asList(32, -1, -5, -10, -2, -4, -42, -52, -14, -13, -72));
     private static final Set<String> CAPITALIZE_ENDS = new HashSet<>(Arrays.asList(". ", "! ", "? "));
 
     private static final Set<Character> LETTERS = new HashSet<>(Arrays.asList('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'));
@@ -581,6 +583,65 @@ public class CustomKeyboardApp extends InputMethodService
         kv.invalidateAllKeys();
     }
 
+    private String getChineseKeyboardLayout(SharedPreferences prefs, int slot) {
+        if (slot == 2) {
+            return prefs.getString("chi_keyboard_layout_2", "jyutping").toLowerCase();
+        }
+
+        return prefs.getString("chi_keyboard_layout", "zhuyin").toLowerCase();
+    }
+
+    private void selectChineseKeyboard(String chiKeyboardLayout) {
+        useEten = false;
+
+        switch (chiKeyboardLayout) {
+            case "zhuyineten":
+                useEten = true;
+                chineseInputType = ChineseInputType.ZHUYIN;
+                chiKeyboard = zhuyinEtenKeyboard;
+                break;
+            case "pinyin":
+                chineseInputType = ChineseInputType.PINYIN;
+                chiKeyboard = pinyinKeyboard;
+                break;
+            case "cangjie":
+                chineseInputType = ChineseInputType.CANGJIE;
+                chiKeyboard = cangjieKeyboard;
+                break;
+            case "jyutping":
+                chineseInputType = ChineseInputType.JYUTPING;
+                chiKeyboard = jyutpingKeyboard;
+                break;
+            default:  // zhuyin default
+                chineseInputType = ChineseInputType.ZHUYIN;
+                chiKeyboard = zhuyinKeyboard;
+                break;
+        }
+    }
+
+    private void clearChineseBuffer() {
+        zhuyinBuffer.setLength(0);
+        zhuyinSuggestions.clear();
+        zhuyinSuggestionDeleteCounts.clear();
+
+        if (zhuyinCompositionText != null) {
+            zhuyinCompositionText.setText("");
+        }
+    }
+
+    private void switchChineseInputSlot() {
+        SharedPreferences prefs = getSharedPreferences("keyboard_settings", MODE_PRIVATE);
+
+        chineseInputSlot = 3 - chineseInputSlot;
+        prefs.edit().putInt("chinese_input_slot", chineseInputSlot).apply();
+
+        clearChineseBuffer();
+        selectChineseKeyboard(getChineseKeyboardLayout(prefs, chineseInputSlot));
+
+        switchKeyboard(getMainKeyboardForMode());
+        showSuggestions("");
+    }
+
     private Keyboard getMainKeyboardForMode() {
         return mainKeyboardMode == MainKeyboardMode.CHINESE ? chiKeyboard : engKeyboard;
     }
@@ -825,7 +886,7 @@ public class CustomKeyboardApp extends InputMethodService
     private void updatePagePunctuationLabels(Keyboard kb) {
         if (kb == null) return;
 
-        boolean chinese = (lastNonPageKeyboard == chiKeyboard);
+        boolean chinese = mainKeyboardMode == MainKeyboardMode.CHINESE;
 
         for (Keyboard.Key key : kb.getKeys()) {
             if (key.codes == null || key.codes.length == 0) continue;
@@ -905,6 +966,9 @@ public class CustomKeyboardApp extends InputMethodService
                     break;
                 case -70: // paste
                     key.label = chinese ? "貼上" : "paste";
+                    break;
+                case -72: // switch chi input method
+                    key.label = chinese ? "換中文輸入法" + (3 - chineseInputSlot) : "Use Chinese " + (3 - chineseInputSlot);
                     break;
             }
         }
@@ -1834,6 +1898,9 @@ public class CustomKeyboardApp extends InputMethodService
                 }
                 break;
             case -71: // invis key
+                break;
+            case -72: // switch chi input method
+                switchChineseInputSlot();
                 break;
             case -60: // Undo
                 break;
@@ -3230,13 +3297,17 @@ public class CustomKeyboardApp extends InputMethodService
             return;
         }
 
-        Set<String> rebuild_prefs = new HashSet<>(Arrays.asList("key_color", "gridToggle", "keyboard_height", "eng_keyboard_layout", "chi_keyboard_layout", "emoji_variation", "chiKeyboardDefaultToggle", "keySoundToggle", "key_sound_effect", "symbol_hint_layout", "fullStopCommentToggle"));
+        Set<String> rebuild_prefs = new HashSet<>(Arrays.asList("key_color", "gridToggle", "keyboard_height", "eng_keyboard_layout", "chi_keyboard_layout", "chi_keyboard_layout_2", "emoji_variation", "chiKeyboardDefaultToggle", "keySoundToggle", "key_sound_effect", "symbol_hint_layout", "fullStopCommentToggle"));
         if (!rebuild_prefs.contains(key) && !key.startsWith("clipboard")) {
             return;
         }
 
         if ("emoji_variation".equals(key)) {
             editEmojiArray();
+        }
+
+        if ("chi_keyboard_layout".equals(key) || "chi_keyboard_layout_2".equals(key)) {
+            clearChineseBuffer();
         }
 
         View newRoot = buildKeyboardView();
@@ -3378,6 +3449,7 @@ public class CustomKeyboardApp extends InputMethodService
         clipKeyboard    = new Keyboard(wrap, R.xml.clipboard);
         numpadKeyboard  = new Keyboard(wrap, R.xml.numpad);
         zhuyinKeyboard  = new Keyboard(wrap, R.xml.custom_keypad_zhuyin);
+        zhuyinEtenKeyboard = new Keyboard(wrap, R.xml.custom_keypad_zhuyin_eten);
         pinyinKeyboard  = new Keyboard(wrap, R.xml.custom_keypad_pinyin);
         cangjieKeyboard = new Keyboard(wrap, R.xml.custom_keypad_cangjie);
         jyutpingKeyboard= new Keyboard(wrap, R.xml.custom_keypad_jyutping);
@@ -3387,7 +3459,11 @@ public class CustomKeyboardApp extends InputMethodService
 
         String keyboardHeight = prefs.getString("keyboard_height", "Short");
         String engKeyboardLayout = prefs.getString("eng_keyboard_layout", "qwerty").toLowerCase();
-        String chiKeyboardLayout = prefs.getString("chi_keyboard_layout", "zhuyin").toLowerCase();
+        chineseInputSlot = prefs.getInt("chinese_input_slot", 1);
+        if (chineseInputSlot != 2) {
+            chineseInputSlot = 1;
+        }
+        String chiKeyboardLayout = getChineseKeyboardLayout(prefs, chineseInputSlot);
         String symbolHintLayout = prefs.getString("symbol_hint_layout", "default").toLowerCase();
         boolean useChineseDefault = prefs.getBoolean("chiKeyboardDefaultToggle", false);
         useFullStopComment = prefs.getBoolean("fullStopCommentToggle", false);
@@ -3396,33 +3472,7 @@ public class CustomKeyboardApp extends InputMethodService
         updateSymbolLabels();
         updateEditorLabels();
         updateNumpadLabels();
-        useEten = false;
-
-        switch (chiKeyboardLayout) {
-            case "zhuyineten":
-                useEten = true;
-                zhuyinKeyboard = new Keyboard(wrap, R.xml.custom_keypad_zhuyin_eten);
-                chineseInputType = ChineseInputType.ZHUYIN;
-                chiKeyboard = zhuyinKeyboard;
-                break;
-            case "pinyin":
-                chineseInputType = ChineseInputType.PINYIN;
-                chiKeyboard = pinyinKeyboard;
-                break;
-            case "cangjie":
-                chineseInputType = ChineseInputType.CANGJIE;
-                chiKeyboard = cangjieKeyboard;
-                break;
-            case "jyutping":
-                chineseInputType = ChineseInputType.JYUTPING;
-                chiKeyboard = jyutpingKeyboard;
-                break;
-            default:  // zhuyin default
-                zhuyinKeyboard = new Keyboard(wrap, R.xml.custom_keypad_zhuyin);
-                chineseInputType = ChineseInputType.ZHUYIN;
-                chiKeyboard = zhuyinKeyboard;
-                break;
-        }
+        selectChineseKeyboard(chiKeyboardLayout);
 
         longPressSymbols = longPressSymbolsMain;
         if (symbolHintLayout.equals("alternative")) {
