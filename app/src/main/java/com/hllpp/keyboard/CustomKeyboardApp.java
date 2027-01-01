@@ -3416,6 +3416,10 @@ public class CustomKeyboardApp extends InputMethodService
             longPressSymbols = longPressSymbolsMath;
         }
 
+        String engLayoutName = "custom_keypad_" + engKeyboardLayout;
+        int engLayoutXml = getResources().getIdentifier(engLayoutName, "xml", getPackageName());
+        engKeyboard = new Keyboard(wrap, engLayoutXml);
+
         if (engKeyboardLayout.equals("qwerty")) {
             switch (keyboardHeight) {
                 case "Short":
@@ -3438,14 +3442,10 @@ public class CustomKeyboardApp extends InputMethodService
 
         else if (useChineseDefault) {
             keyboard = zhuyinKeyboard;
-            engKeyboard = new Keyboard(wrap, R.xml.custom_keypad_qwerty);
         }
 
         else {
-            String layoutName = "custom_keypad_" + engKeyboardLayout;
-            int layoutXml = getResources().getIdentifier(layoutName, "xml", getPackageName());
-            keyboard = new Keyboard(wrap, layoutXml);
-            engKeyboard = keyboard;
+            keyboard = engKeyboard;
         }
 
         if (currentKeyboard == null && lastNonPageKeyboard == null) {
