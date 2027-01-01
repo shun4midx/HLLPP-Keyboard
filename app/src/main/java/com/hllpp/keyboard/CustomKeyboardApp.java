@@ -1665,6 +1665,18 @@ public class CustomKeyboardApp extends InputMethodService
                 showSuggestions(""); // Stop autocorrecting
                 switchKeyboard(symbolKeyboard);
                 break;
+            case -4: // enter
+                if (kv.getKeyboard() == chiKeyboard && kv.getKeyboard() != zhuyinKeyboard && zhuyinBuffer.length() > 0) {
+                    ic.beginBatchEdit();
+                    ic.commitText(zhuyinBuffer.toString(), 1);
+                    ic.endBatchEdit();
+                    deleteFromBufferAndUpdate(zhuyinBuffer.length());
+                }
+                else {
+                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
+                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
+                }
+                break;
             case -10: // back to main
                 returnToLastNonPageKeyboard();
                 break;
@@ -2676,6 +2688,21 @@ public class CustomKeyboardApp extends InputMethodService
 //
 //        showSuggestions("");
 //    }
+
+    private void deleteFromBufferAndUpdate(int zhuyinDeleteCount) {
+        int toDelete = Math.min(zhuyinDeleteCount, zhuyinBuffer.length());
+        zhuyinBuffer.delete(0, toDelete);
+        // Strip any leading tone marks left behind by fuzzy +/-1 length mismatch
+        while (zhuyinBuffer.length() > 0 && ZHUYIN_DELIMITERS.contains(zhuyinBuffer.charAt(0))) {
+            zhuyinBuffer.deleteCharAt(0);
+        }
+        zhuyinCompositionText.setText(zhuyinBuffer.length() == 0 ? "" : zhuyinBuffer.toString());
+
+        InputConnection ic2 = getCurrentInputConnection();
+        if (ic2 != null) {
+            try { updateSuggestion(ic2); } catch (Exception e) { }
+        }
+    }
     private void replaceCurrentWord(String suggestion, int zhuyinDeleteCount) {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null || suggestion.equals(" ") || suggestion.isEmpty()) return;
@@ -2685,18 +2712,7 @@ public class CustomKeyboardApp extends InputMethodService
             ic.commitText(suggestion, 1);
             ic.endBatchEdit();
 
-            int toDelete = Math.min(zhuyinDeleteCount, zhuyinBuffer.length());
-            zhuyinBuffer.delete(0, toDelete);
-            // Strip any leading tone marks left behind by fuzzy +/-1 length mismatch
-            while (zhuyinBuffer.length() > 0 && ZHUYIN_DELIMITERS.contains(zhuyinBuffer.charAt(0))) {
-                zhuyinBuffer.deleteCharAt(0);
-            }
-            zhuyinCompositionText.setText(zhuyinBuffer.length() == 0 ? "" : zhuyinBuffer.toString());
-
-            InputConnection ic2 = getCurrentInputConnection();
-            if (ic2 != null) {
-                try { updateSuggestion(ic2); } catch (Exception e) { }
-            }
+            deleteFromBufferAndUpdate(zhuyinDeleteCount);
             return;
         }
 
