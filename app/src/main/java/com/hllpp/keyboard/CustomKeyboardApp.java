@@ -1735,8 +1735,27 @@ public class CustomKeyboardApp extends InputMethodService
                     ic.commitText(zhuyinBuffer.toString(), 1);
                     ic.endBatchEdit();
                     deleteFromBufferAndUpdate(zhuyinBuffer.length());
-                }
-                else {
+                } else if (kv.getKeyboard() == engKeyboard) {
+                    CharSequence beforeChar = ic.getTextBeforeCursor(1, 0);
+                    char prevChar = (beforeChar != null && beforeChar.length() > 0) ? beforeChar.charAt(0) : '\0';
+
+                    if (!Character.isWhitespace(prevChar) && prevChar != '\0') {
+                        if (!maybeAutoReplace(ic, "\n")) {
+                            ic.commitText("\n", 1);
+                        }
+                    } else {
+                        ic.commitText("\n", 1);
+                    }
+
+                    isSkippedAutoreplace = false;
+                    forceEmptySuggestions = false;
+
+                    if (caps_state != 2) {
+                        resetCaps();
+                    }
+
+                    showSuggestions("");
+                } else {
                     ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
                     ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
                 }
@@ -1956,17 +1975,7 @@ public class CustomKeyboardApp extends InputMethodService
                     return;
                 }
                 // Figure out the last word before space
-                String lastWord;
-
-                if (primaryCode == Keyboard.KEYCODE_DONE) {
-                    CharSequence beforeCs = ic.getTextBeforeCursor(50, 0);
-                    String raw = (beforeCs == null ? "" : beforeCs.toString());
-                    String trimmed = raw.replaceAll("\\s+$", ""); // Trim trailing whitespace
-                    String[] parts = (trimmed.isEmpty() ? new String[0] : trimmed.split("\\s+"));
-                    lastWord = parts.length > 0 ? parts[parts.length - 1] : "";
-                } else {
-                    lastWord = getLastWordOnCurrentLine(ic);
-                }
+                String lastWord = getLastWordOnCurrentLine(ic);
 
                 // Ask JNI for suggestions on lastWord
                 Suggestion s = nativeLoaded && !lastWord.isEmpty()
@@ -2009,8 +2018,7 @@ public class CustomKeyboardApp extends InputMethodService
                         String currentWord = getLastWordOnCurrentLine(ic);
 
                         if (defaultAutocor && score >= AUTO_REPLACE_THRESHOLD && !top.isEmpty() && !top.equals(lastWord) && prevChar != ' ' && !isSkippedAutoreplace) {
-                            // Accept the visible center suggestion
-                            safeReplaceLastWord(ic, currentWord, top);
+                            safeReplaceLastWord(ic, lastWord, top);
                         }
 
                         if (caps_state != 2) {
@@ -2020,9 +2028,7 @@ public class CustomKeyboardApp extends InputMethodService
 
                     // Now send the Enter/new line per IME options
                     EditorInfo editorInfo = getCurrentInputEditorInfo();
-                    boolean multiline =
-                            editorInfo != null &&
-                                    (editorInfo.inputType & android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
+                    boolean multiline = editorInfo != null && (editorInfo.inputType & android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
 
                     if (multiline) {
                         ic.commitText("\n", 1);

@@ -206,7 +206,7 @@ class MainActivity : AppCompatActivity(), AdapterView.OnItemSelectedListener {
         with(chiKeyboardLayout2) {
             adapter = aa_chiLayout
             val savedIndex = chiKeyboardLayouts.indexOfFirst { it.equals(chiSavedLayout2, ignoreCase = true) }
-            setSelection(if (savedIndex > 0) savedIndex else chiKeyboardLayouts.indexOf("Jyutping"), false)
+            setSelection(0, false)
             onItemSelectedListener = this@MainActivity
             setPopupBackgroundResource(R.color.shun_blue)
         }

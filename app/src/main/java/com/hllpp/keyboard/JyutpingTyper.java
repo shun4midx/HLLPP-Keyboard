@@ -520,8 +520,13 @@ public class JyutpingTyper {
 
             // Compare against valid dictionary syllables
             for (String target : validSyllables) {
-                int keyboardCost = fuzzyKeyboardDistance(phonetic, target, KEYBOARD_THRESHOLD);
-                if (keyboardCost > KEYBOARD_THRESHOLD) {
+                int remainingBudget = KEYBOARD_THRESHOLD - phoneticCost;
+                if (remainingBudget < 0) {
+                    continue;
+                }
+
+                int keyboardCost = fuzzyKeyboardDistance(phonetic, target, remainingBudget);
+                if (keyboardCost > remainingBudget) {
                     continue;
                 }
                 FuzzyCost cost = new FuzzyCost(phoneticCost, keyboardCost);
@@ -573,7 +578,6 @@ public class JyutpingTyper {
 
         Syllable syllable = syllables.get(idx);
 
-        int keyboardBudget = KEYBOARD_THRESHOLD * (idx + 1);
         Map<String, FuzzyCost> keys = possibleKeys.get(idx);
 
         // Only iterate over the smaller of the two sets
@@ -587,11 +591,11 @@ public class JyutpingTyper {
                 continue;
             }
 
-            FuzzyCost cost = totalCost.add(keyCost);
-            if (cost.keyboard > keyboardBudget) {
+            if (keyCost.phonetic + keyCost.keyboard > KEYBOARD_THRESHOLD) {
                 continue;
             }
 
+            FuzzyCost cost = totalCost.add(keyCost);
             if (child.words != null && !child.words.isEmpty()) {
                 buckets.add(new SoundBucket(child.key, syllable.end, idx + 1, cost, child.words));
             }
