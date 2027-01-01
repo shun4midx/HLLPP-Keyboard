@@ -1,7 +1,7 @@
 import json
 
-input_file = "../cangjie5.base.dict.yaml"
-output_file = "../cangjie5.base.dict.json"
+input_file = "../input/cangjie5.base.dict.yaml"
+output_file = "../output/cangjie5.base.dict.json"
 
 grouped_cangjie: dict[str, list[str]] = {}
 

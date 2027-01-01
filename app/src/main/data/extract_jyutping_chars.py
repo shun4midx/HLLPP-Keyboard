@@ -5,8 +5,9 @@ from datetime import datetime
 from os.path import join
 import json
 
-input_dir = "../upstream"
+input_dir = "../input"
 input_file = "char.csv"
+output_dir = "../output"
 
 # header
 
@@ -29,7 +30,8 @@ with open(join(upstream_dir, input_file), encoding='utf-8') as f:
 
     for line in f:
         char, jyutping, pron_rank, tone_var, literary_vernacular, comment = line.rstrip('\n').split(',')
-        chars_list.append((char, jyutping))
+        if " " not in jyutping:
+            chars_list.append((char, jyutping))
 
 chars_list.sort(key=sort_criteria)
 
@@ -38,7 +40,7 @@ chars_list.sort(key=sort_criteria)
 
 # chars: in "char": "jyutping" format
 
-with open('jyut6ping3.chars.dict.json', 'w', encoding='utf-8') as f:
+with open(output_dir + '/jyut6ping3.chars.dict.json', 'w', encoding='utf-8') as f:
     print("{", file=f, end="")
     for char, jyutping in chars_list:
         line = f'"{char}": "{jyutping}",'
@@ -54,7 +56,7 @@ for char, jyutping in chars_list:
         grouped_jyutping[jyutping] = []
     grouped_jyutping[jyutping].append(str(char))
 
-with open('jyut6ping3.chars_grouped.dict.json', 'w', encoding='utf-8') as f:
+with open(output_dir + '/jyut6ping3.chars_grouped.dict.json', 'w', encoding='utf-8') as f:
     print("{", file=f, end="")
     for jyutping in grouped_jyutping:
         words = grouped_jyutping[jyutping]

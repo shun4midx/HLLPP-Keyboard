@@ -19,9 +19,15 @@ A copy of the LGPL-3.0 license is available at: [`licenses/LGPL-3.0.md`](license
 
 ## `rime-cantonese`
 
-[`app/src/main/assets/jyutping_grouped.json`](app/src/main/assets/jyutping_grouped.json) is parsed from [char.csv](https://github.com/CanCLID/rime-cantonese-upstream/blob/main/char.csv) from the [`CanCLID/rime-cantonese-upstream`](https://github.com/CanCLID/rime-cantonese-upstream) project by [CanCLID](https://github.com/CanCLID).
+[`jyut6ping3.chars_grouped.dict.json`]() is parsed from [char.csv](https://github.com/CanCLID/rime-cantonese-upstream/blob/main/char.csv) from the [`CanCLID/rime-cantonese-upstream`](https://github.com/CanCLID/rime-cantonese-upstream) project by [CanCLID](https://github.com/CanCLID).
 
-The script used to parse the data can be found at [`app/src/main/data/extract_jyutping_chars.py`](app/src/main/data/extract_jyutping_chars.py), which is modified from [`fetch_upstream.py`](https://github.com/rime/rime-cantonese/blob/main/scripts/fetch_upstream.py) in the [`rime/rime-cantonese`](https://github.com/rime/rime-cantonese) project by [rime](https://github.com/rime).
+The script used to parse the character data can be found at [`app/src/main/data/extract_jyutping_chars.py`](app/src/main/data/extract_jyutping_chars.py), which is modified from [`fetch_upstream.py`](https://github.com/rime/rime-cantonese/blob/main/scripts/fetch_upstream.py) in the [`rime/rime-cantonese`](https://github.com/rime/rime-cantonese) project by [rime](https://github.com/rime).
+
+[`jyut6ping3.words.dict.json`]() is parsed from jyut6ping3.words.dict.yaml from the [`rime/rime-cantonese`](https://github.com/rime/rime-cantonese) project by [rime](https://github.com/rime). Words which are not present in [`app/src/main/assets/canto_word_freq.json`](app/src/main/assets/canto_word_freq.json) are removed.
+
+The script used to parse the word data can be found at [`app/src/main/data/extract_jyutping_words.py`](app/src/main/data/extract_jyutping_words.py).
+
+`jyut6ping3.chars_grouped.dict.json` and `jyut6ping3.words.dict.json` are finally combined into [`app/src/main/assets/jyutping_grouped.json`](app/src/main/assets/jyutping_grouped.json). The script used to combine them can be found at [`app/src/main/data/combine_jyutping_all.py`](app/src/main/data/combine_jyutping_all.py).
 
 `rime-cantonese` and `rime-cantonese-upstream` are licensed under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) License.
 
