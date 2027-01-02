@@ -50,18 +50,26 @@ public class JyutpingTyper {
     private static class FuzzyCost {
         final int phonetic;
         final int keyboard;
+        final int changedSyllables;
+        final int nasalChanges;
 
         FuzzyCost(int phonetic, int keyboard) {
+            this(phonetic, keyboard, phonetic > 0 ? 1 : 0, 0);
+        }
+
+        FuzzyCost(int phonetic, int keyboard, int changedSyllables, int nasalChanges) {
             this.phonetic = phonetic;
             this.keyboard = keyboard;
+            this.changedSyllables = changedSyllables;
+            this.nasalChanges = nasalChanges;
         }
 
         double penalty() {
-            return PHONETIC_PENALTY * phonetic + KEYBOARD_PENALTY * keyboard;
+            return PHONETIC_PENALTY * changedSyllables + NASAL_PENALTY * nasalChanges + KEYBOARD_PENALTY * keyboard;
         }
 
         FuzzyCost add(FuzzyCost other) {
-            return new FuzzyCost(phonetic + other.phonetic, keyboard + other.keyboard);
+            return new FuzzyCost(phonetic + other.phonetic, keyboard + other.keyboard, changedSyllables + other.changedSyllables, nasalChanges + other.nasalChanges);
         }
     }
 
@@ -161,7 +169,9 @@ public class JyutpingTyper {
 
     private static final int KEYBOARD_THRESHOLD = 3;
 
-    private static final double PHONETIC_PENALTY = 0.10;
+    private static final double PHONETIC_PENALTY = 0.15;
+    private static final double NASAL_PENALTY = 0.5;
+
     private static final double KEYBOARD_PENALTY = 0.35;
 
     private static final String[] QWERTY_LAYOUT = {
@@ -259,6 +269,11 @@ public class JyutpingTyper {
                     b.cost.penalty()
             );
 
+            if (cmp != 0) {
+                return cmp;
+            }
+
+            cmp = Integer.compare(a.cost.phonetic, b.cost.phonetic);
             if (cmp != 0) {
                 return cmp;
             }
@@ -367,11 +382,18 @@ public class JyutpingTyper {
     private double candidateScore(String word, FuzzyCost cost) {
         long freq = wordFreq.getOrDefault(word, 0L);
         double freqScore = Math.log1p(freq) / Math.log1p(maxWordFreq);
-        return freqScore - cost.penalty();
+        return 0.6 * freqScore - cost.penalty();
     }
 
     private boolean isTone(char c) {
         return c >= '1' && c <= '6';
+    }
+
+    private boolean hasNasalChange(String a, String b) {
+        String ca = getCoda(a.substring(getInitial(a).length()));
+        String cb = getCoda(b.substring(getInitial(b).length()));
+
+        return (ca.equals("n") && cb.equals("ng")) || (ca.equals("ng") && cb.equals("n"));
     }
 
     private List<Syllable> splitSyllables(String input) {
@@ -501,6 +523,14 @@ public class JyutpingTyper {
         return variants;
     }
 
+    private int compareCosts(FuzzyCost a, FuzzyCost b) {
+        int cmp = Integer.compare(a.keyboard, b.keyboard);
+        if (cmp != 0) {
+            return cmp;
+        }
+        return Boolean.compare(a.phonetic > 0, b.phonetic > 0);
+    }
+
     private FuzzyCost betterCost(FuzzyCost a, FuzzyCost b) {
         int cmp = Double.compare(a.penalty(), b.penalty());
         if (cmp != 0) {
@@ -529,7 +559,7 @@ public class JyutpingTyper {
                 if (keyboardCost > remainingBudget) {
                     continue;
                 }
-                FuzzyCost cost = new FuzzyCost(phoneticCost, keyboardCost);
+                FuzzyCost cost = new FuzzyCost(phoneticCost, keyboardCost, phoneticCost > 0 ? 1 : 0, hasNasalChange(base, target) ? 1 : 0);
                 variants.merge(target, cost, this::betterCost);
             }
         }
@@ -674,7 +704,7 @@ public class JyutpingTyper {
         List<String[]> results = new ArrayList<>();
         Set<String> alreadyAdded = new HashSet<>();
 
-        final int maxResults = 150;
+        final int maxResults = 450;
         final int maxKeyboardFuzzyCompounds = 30;
 
         for (List<Candidate> group : rankedGroups) {
