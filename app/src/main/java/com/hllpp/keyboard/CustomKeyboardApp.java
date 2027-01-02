@@ -1729,37 +1729,6 @@ public class CustomKeyboardApp extends InputMethodService
                 showSuggestions(""); // Stop autocorrecting
                 switchKeyboard(symbolKeyboard);
                 break;
-            case -4: // enter
-                if (kv.getKeyboard() == chiKeyboard && kv.getKeyboard() != zhuyinKeyboard && zhuyinBuffer.length() > 0) {
-                    ic.beginBatchEdit();
-                    ic.commitText(zhuyinBuffer.toString(), 1);
-                    ic.endBatchEdit();
-                    deleteFromBufferAndUpdate(zhuyinBuffer.length());
-                } else if (kv.getKeyboard() == engKeyboard) {
-                    CharSequence beforeChar = ic.getTextBeforeCursor(1, 0);
-                    char prevChar = (beforeChar != null && beforeChar.length() > 0) ? beforeChar.charAt(0) : '\0';
-
-                    if (!Character.isWhitespace(prevChar) && prevChar != '\0') {
-                        if (!maybeAutoReplace(ic, "\n")) {
-                            ic.commitText("\n", 1);
-                        }
-                    } else {
-                        ic.commitText("\n", 1);
-                    }
-
-                    isSkippedAutoreplace = false;
-                    forceEmptySuggestions = false;
-
-                    if (caps_state != 2) {
-                        resetCaps();
-                    }
-
-                    showSuggestions("");
-                } else {
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
-                    ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
-                }
-                break;
             case -10: // back to main
                 returnToLastNonPageKeyboard();
                 break;
@@ -1969,6 +1938,18 @@ public class CustomKeyboardApp extends InputMethodService
                 }
                 return;
             default: {
+
+                // qwerty based chi keyboard: enter -> commit entire buffer to type eng
+                if (primaryCode == Keyboard.KEYCODE_DONE) {
+                    if ((kv.getKeyboard() == pinyinKeyboard || kv.getKeyboard() == jyutpingKeyboard) && zhuyinBuffer.length() > 0) {
+                        ic.beginBatchEdit();
+                        ic.commitText(zhuyinBuffer.toString(), 1);
+                        ic.endBatchEdit();
+                        deleteFromBufferAndUpdate(zhuyinBuffer.length());
+                        return;
+                    }
+                }
+
                 if (primaryCode > 0 && (isAlphabet(primaryCode) || (kv.getKeyboard() != engKeyboard && kv.getKeyboard() != symbolKeyboard && kv.getKeyboard() != mathKeyboard && kv.getKeyboard() != clipKeyboard && primaryCode != Keyboard.KEYCODE_DONE))) {
                     commitChar(ic, primaryCode);
                     updateSuggestion(ic);
