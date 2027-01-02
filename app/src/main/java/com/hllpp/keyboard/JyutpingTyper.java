@@ -668,6 +668,10 @@ public class JyutpingTyper {
     }
 
     public String[][] suggest(String rawInput) {
+        return suggest(rawInput, false);
+    }
+
+    public String[][] suggest(String rawInput, boolean singleCharOnly) {
         if (rawInput == null || rawInput.isEmpty()) {
             return new String[0][2];
         }
@@ -675,6 +679,9 @@ public class JyutpingTyper {
         String input = rawInput.toLowerCase(Locale.ROOT);
 
         List<Syllable> syllables = splitSyllables(input);
+        if (singleCharOnly && syllables.size() > 1) {
+            syllables = syllables.subList(0, 1);
+        }
 
         List<Map<String, FuzzyCost>> possibleKeys = new ArrayList<>();
 
@@ -704,7 +711,7 @@ public class JyutpingTyper {
         List<String[]> results = new ArrayList<>();
         Set<String> alreadyAdded = new HashSet<>();
 
-        final int maxResults = 450;
+        final int maxResults = 500;
         final int maxKeyboardFuzzyCompounds = 30;
 
         for (List<Candidate> group : rankedGroups) {
@@ -716,6 +723,9 @@ public class JyutpingTyper {
             int keyboardFuzzyAdded = 0;
 
             for (Candidate candidate : group) {
+                if (singleCharOnly && candidate.word.codePointCount(0, candidate.word.length()) != 1) {
+                    continue;
+                }
                 boolean keyboardFuzzy = candidate.bucket.cost.keyboard > 0;
                 if (!singleSyllable && keyboardFuzzy && keyboardFuzzyAdded >= maxKeyboardFuzzyCompounds) {
                     continue;

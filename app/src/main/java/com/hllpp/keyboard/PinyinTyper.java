@@ -412,8 +412,15 @@ public class PinyinTyper {
     }
 
     public String[][] suggest(String rawInput) {
+        return suggest(rawInput, false);
+    }
+
+    public String[][] suggest(String rawInput, boolean singleCharOnly) {
         List<String> syllables = splitCompletedSyllables(rawInput);
         if (syllables.isEmpty()) return new String[0][];
+        if (singleCharOnly && syllables.size() > 1) {
+            syllables = syllables.subList(0, 1);
+        }
 
         List<String[]> results = new ArrayList<>();
         HashSet<String> globallyAdded = new HashSet<>();
@@ -430,6 +437,7 @@ public class PinyinTyper {
 
                 if (exact != null) {
                     for (String word : exact) {
+                        if (singleCharOnly && !isSingleHanCharacter(word)) continue;
                         if (!globallyAdded.add(word)) continue;
 
                         results.add(new String[]{word, String.valueOf(consumed)});
@@ -441,6 +449,7 @@ public class PinyinTyper {
             }
 
             for (Candidate candidate : mergeToneBuckets(possibleKeys)) {
+                if (singleCharOnly && !isSingleHanCharacter(candidate.word)) continue;
                 if (!globallyAdded.add(candidate.word)) continue;
 
                 results.add(new String[]{candidate.word, String.valueOf(consumed)});

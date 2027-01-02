@@ -625,11 +625,15 @@ public class ZhuyinTyper {
     }
 
     public String[][] suggest(String[] zhuyinInput, boolean useEten) {
+        return suggest(zhuyinInput, useEten, false);
+    }
+
+    public String[][] suggest(String[] zhuyinInput, boolean useEten, boolean singleCharOnly) {
         if (zhuyinInput == null || zhuyinInput.length == 0) return new String[0][];
 
         String inputStr = zhuyinInput[0];
 
-        if (inputStr.length() >= 4 && inputStr.length() % 2 == 0) {
+        if (!singleCharOnly && inputStr.length() >= 4 && inputStr.length() % 2 == 0) {
             boolean allHa = true;
 
             for (int i = 0; i < inputStr.length(); i += 2) {
@@ -645,11 +649,11 @@ public class ZhuyinTyper {
             }
         }
 
-        if (inputStr.equals("ㄏㄏ")) {
+        if (!singleCharOnly && inputStr.equals("ㄏㄏ")) {
             return new String[][]{{"哈哈", String.valueOf(inputStr.length())}};
         }
 
-        if (inputStr.length() >= 3) {
+        if (!singleCharOnly && inputStr.length() >= 3) {
             boolean allA = true;
             boolean allU = true;
             boolean allH = true;
@@ -745,6 +749,7 @@ public class ZhuyinTyper {
             int inputLen = hitInputLength.getOrDefault(fullInput, fullInput.length());
 
             for (String word : dict.get(fullInput)) {
+                if (singleCharOnly && !isSingleHanCharacter(word)) continue;
                 if (!alreadyAdded.add(word)) continue;
 
                 results.add(new String[]{word, String.valueOf(inputLen)});
@@ -789,6 +794,7 @@ public class ZhuyinTyper {
         List<SoundBucket> allowedBuckets = new ArrayList<>();
 
         for (SoundBucket bucket : buckets) {
+            if (singleCharOnly && !keysWithSingleHanChar.contains(bucket.key)) continue;
             boolean fuzzy = bucket.distance >= 2;
             if (fuzzy && fuzzyBucketsUsed >= maxFuzzyBuckets) continue;
 
@@ -797,6 +803,7 @@ public class ZhuyinTyper {
         }
 
         for (Candidate candidate : interleaveCandidates(allowedBuckets, alreadyAdded)) {
+            if (singleCharOnly && !isSingleHanCharacter(candidate.word)) continue;
             if (!alreadyAdded.add(candidate.word)) continue;
 
             results.add(new String[]{candidate.word, String.valueOf(candidate.bucket.inputLen)});

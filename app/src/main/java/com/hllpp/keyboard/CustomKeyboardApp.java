@@ -80,6 +80,7 @@ public class CustomKeyboardApp extends InputMethodService
     private Keyboard pinyinKeyboard;
     private Keyboard cangjieKeyboard;
     private Keyboard jyutpingKeyboard;
+    private boolean chineseSingleCharOnly = false;
     private Keyboard engKeyboard;
 
     private Keyboard currentKeyboard;
@@ -1317,7 +1318,10 @@ public class CustomKeyboardApp extends InputMethodService
                 }
                 break;
             case -4: // zhuyin enter -> open settings, eng enter -> skip word, numpad enter = new line
-                if (kv.getKeyboard() == chiKeyboard) {
+                if (kv.getKeyboard() == chiKeyboard && zhuyinBuffer.length() > 0) { // remove >= 2 len words
+                    chineseSingleCharOnly = !chineseSingleCharOnly;
+                    showSuggestions(zhuyinBuffer.toString());
+                } else if (kv.getKeyboard() == chiKeyboard) {
                     PackageManager manager = getPackageManager();
                     Intent launchIntent = manager.getLaunchIntentForPackage("com.hllpp.keyboard");
                     launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
@@ -2555,7 +2559,7 @@ public class CustomKeyboardApp extends InputMethodService
 
             regenerateZhuyinSuggestions(prefix);
 
-            int visibleCount = Math.min(30, zhuyinSuggestions.size());
+            int visibleCount = Math.min(60, zhuyinSuggestions.size());
 
             for (int i = 0; i < visibleCount; i++) {
                 String cand = zhuyinSuggestions.get(i);
@@ -2583,17 +2587,18 @@ public class CustomKeyboardApp extends InputMethodService
         zhuyinSuggestions.clear();
         zhuyinSuggestionDeleteCounts.clear();
         if (prefix.isEmpty() || prefix.equals(" ")) {
+            chineseSingleCharOnly = false;
             return;
         }
 
         String[][] results;
         if (chineseInputType == ChineseInputType.PINYIN) {
-            results = pinyinTyper.suggest(prefix);
+            results = pinyinTyper.suggest(prefix, chineseSingleCharOnly);
         } else if (chineseInputType == ChineseInputType.JYUTPING) {
-            results = jyutpingTyper.suggest(prefix);
+            results = jyutpingTyper.suggest(prefix, chineseSingleCharOnly);
         } else {
             String[] split = splitPrefix(prefix);
-            results = zhuyinTyper.suggest(split, useEten);
+            results = zhuyinTyper.suggest(split, useEten, chineseSingleCharOnly);
         }
 
         for (String[] pair : results) {
@@ -2744,6 +2749,7 @@ public class CustomKeyboardApp extends InputMethodService
 //    }
 
     private void deleteFromBufferAndUpdate(int zhuyinDeleteCount) {
+        chineseSingleCharOnly = false;
         int toDelete = Math.min(zhuyinDeleteCount, zhuyinBuffer.length());
         zhuyinBuffer.delete(0, toDelete);
         // Strip any leading tone marks left behind by fuzzy +/-1 length mismatch
