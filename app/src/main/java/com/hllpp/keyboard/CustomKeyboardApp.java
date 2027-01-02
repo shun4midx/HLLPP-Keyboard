@@ -1948,6 +1948,28 @@ public class CustomKeyboardApp extends InputMethodService
                         deleteFromBufferAndUpdate(zhuyinBuffer.length());
                         return;
                     }
+                    else if (kv.getKeyboard() == engKeyboard) {
+                        CharSequence beforeChar = ic.getTextBeforeCursor(1, 0);
+                        char prevChar = (beforeChar != null && beforeChar.length() > 0) ? beforeChar.charAt(0) : '\0';
+
+                        if (!Character.isWhitespace(prevChar) && prevChar != '\0') {
+                            if (!maybeAutoReplace(ic, "\n")) {
+                                ic.commitText("\n", 1);
+                            }
+                        } else {
+                            ic.commitText("\n", 1);
+                        }
+
+                        isSkippedAutoreplace = false;
+                        forceEmptySuggestions = false;
+
+                        if (caps_state != 2) {
+                            resetCaps();
+                        }
+
+                        showSuggestions("");
+                        return;
+                    }
                 }
 
                 if (primaryCode > 0 && (isAlphabet(primaryCode) || (kv.getKeyboard() != engKeyboard && kv.getKeyboard() != symbolKeyboard && kv.getKeyboard() != mathKeyboard && kv.getKeyboard() != clipKeyboard && primaryCode != Keyboard.KEYCODE_DONE))) {
